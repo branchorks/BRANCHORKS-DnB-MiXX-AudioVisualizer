@@ -1,0 +1,133 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BRANCHORKS V7 SciTech</title><style>html,body{margin:0;background:#02070a;color:#aaffdb;font:13px "Agency FB","Bahnschrift SemiCondensed","Arial Narrow",sans-serif;letter-spacing:1.6px;overflow:hidden}canvas{display:block;width:100vw;height:100vh}#panel{position:fixed;z-index:5;top:10px;left:10px;background:#031a20ef;border:1px solid #4b9;padding:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;max-width:calc(100vw - 40px)}button,input{background:#0b2931;color:#d1ffe7;border:1px solid #398b77;padding:7px}button{cursor:pointer}audio{width:220px;height:34px}#status{flex-basis:100%}.clean #panel{display:none}.clean,.clean *{cursor:none!important}</style></head><body><canvas id="canvas"></canvas><div id="panel"><label>LOAD MIX <input id="file" type="file" accept="audio/*,.mp3,.m4a,.wav,.flac,.webm"></label><button id="capture">CAPTURE SYSTEM / TAB AUDIO</button><button id="stop">STOP CAPTURE</button><button id="full">FULLSCREEN</button><button id="hide">HIDE UI (H)</button><audio id="player" controls></audio><span id="status">Load a mix to begin the 3-beep recording countdown.</span></div><script>
+(()=>{'use strict';const c=document.getElementById('canvas'),g=c.getContext('2d',{alpha:false}),player=document.getElementById('player'),status=document.getElementById('status'),TAU=Math.PI*2;let ctx,an,media,streamNode,stream,url,mode='IDLE',freq,wave,countdown=null,timer=null,oscillators=[],start=performance.now();let bars=new Float32Array(96);let bassFloor=0,beatPulse=0,lastBeat=-10000,previousFrame=0;function init(){if(!ctx){ctx=new AudioContext();an=ctx.createAnalyser();an.fftSize=2048;an.smoothingTimeConstant=0;an.minDecibels=-95;an.maxDecibels=-15;freq=new Uint8Array(an.frequencyBinCount);wave=new Uint8Array(an.fftSize);media=ctx.createMediaElementSource(player);media.connect(ctx.destination)}ctx.resume()}
+function cancel(){if(timer)clearTimeout(timer);timer=null;countdown=null;oscillators.forEach(o=>{try{o.stop()}catch{}});oscillators=[]}function disconnect(){try{media?.disconnect(an)}catch{}try{streamNode?.disconnect()}catch{}if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}streamNode=null}function leadIn(){cancel();document.body.classList.add('clean');player.pause();player.currentTime=0;countdown=performance.now();mode='COUNTDOWN';const t0=ctx.currentTime+.06;for(let i=0;i<3;i++){const o=ctx.createOscillator(),v=ctx.createGain(),t=t0+i;o.frequency.value=880;o.type='sine';o.connect(v);v.connect(ctx.destination);v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(.13,t+.012);v.gain.setValueAtTime(.13,t+.16);v.gain.linearRampToValueAtTime(0,t+.2);o.start(t);o.stop(t+.22);oscillators.push(o)}timer=setTimeout(async()=>{countdown=null;timer=null;mode='FILE';try{await player.play()}catch(e){status.textContent='Press Play to begin: '+e.message}},5000)}
+document.getElementById('file').addEventListener('change',async e=>{const f=e.target.files?.[0];if(!f)return;try{cancel();disconnect();init();if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(f);player.src=url;media.connect(an);status.textContent='Loaded: '+f.name;leadIn()}catch(err){status.textContent=err.message}});document.getElementById('capture').addEventListener('click',async()=>{try{cancel();init();disconnect();player.pause();stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:true,systemAudio:'include',selfBrowserSurface:'exclude'});if(!stream.getAudioTracks().length){disconnect();throw Error('No shared audio track. Enable Share system/tab audio.')}streamNode=ctx.createMediaStreamSource(stream);streamNode.connect(an);mode='CAPTURE';status.textContent='Capturing shared audio';stream.getVideoTracks()[0]?.addEventListener('ended',()=>{disconnect();mode='IDLE'})}catch(e){mode='IDLE';status.textContent=e.message}});document.getElementById('stop').addEventListener('click',()=>{cancel();disconnect();mode='IDLE';status.textContent='Stopped'});function toggle(){document.body.classList.toggle('clean')}function full(){if(!document.fullscreenElement)document.documentElement.requestFullscreen?.();else document.exitFullscreen?.()}document.getElementById('hide').addEventListener('click',toggle);document.getElementById('full').addEventListener('click',full);addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key.toLowerCase()==='h')toggle();if(e.key.toLowerCase()==='f')full()});
+function label(t,x,y,size,color='#a5f7d4',align='left',bold=false){
+ g.save();g.textAlign=align;
+ g.font=`${bold?'600 ':'400 '}${size}px "Agency FB", "Bahnschrift SemiCondensed", "Bahnschrift", sans-serif`;
+ g.letterSpacing=size>=30?'6px':'3px';
+ // CRT-style phosphor convergence: moderate color fringing, soft bloom, slight analog drift.
+ const drift=(size>=30?1.55:.85)+beatPulse*(size>=30?3.8:2.1);
+ const shimmer=.35*Math.sin(performance.now()*Math.PI*2/20000*37);
+ g.shadowColor='rgba(179,255,218,.48)';g.shadowBlur=size>=30?7+beatPulse*5:3+beatPulse*2;
+ g.fillStyle=`rgba(72,185,206,${.30+beatPulse*.13})`;g.fillText(t,x-drift,y+.35*drift);
+ g.fillStyle=`rgba(226,124,117,${.25+beatPulse*.12})`;g.fillText(t,x+drift+shimmer,y-.35*drift);
+ g.fillStyle=color;g.shadowBlur=size>=30?2:1;g.fillText(t,x,y);
+ g.restore();
+}
+function stroke(x1,y1,x2,y2,color='#286c61',width=1){g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.lineWidth=width;g.strokeStyle=color;g.stroke()}function sciTech(ph){
+// A 20-second periodic mathematical field: polygon morphing, star tessellation,
+// counter-rotating chord lattices, harmonic radial deformation and fine caustics.
+g.save();g.translate(960,540);g.globalAlpha=.46;
+const layers=[
+ {r:180,n:5,m:8,rate:1,phase:0}, {r:286,n:7,m:11,rate:-2,phase:1.1},
+ {r:397,n:9,m:14,rate:3,phase:2.2}, {r:514,n:12,m:17,rate:-1,phase:1.8},
+ {r:635,n:16,m:21,rate:2,phase:3.1}, {r:770,n:19,m:27,rate:-3,phase:2.6}
+];
+function radiusPoly(a,n){const seg=TAU/n,off=((a+seg/2)%seg+seg)%seg-seg/2;return Math.cos(seg/2)/Math.cos(off)}
+for(let k=0;k<layers.length;k++){
+ const l=layers[k],N=240,pts=[],morph=.5-.5*Math.cos(ph*(1+k%3)+l.phase);
+ const rot=ph*l.rate;
+ for(let j=0;j<N;j++){
+  const a=j*TAU/N;
+  const f=(1-morph)*radiusPoly(a,l.n)+morph*radiusPoly(a,l.m);
+  const modulation=1+.035*Math.sin(a*(k+3)+ph*(k%2?-3:3)+l.phase)
+                    +.018*Math.cos(a*(k+7)-ph*2);
+  const r=l.r*f*modulation;
+  pts.push([r*Math.cos(a+rot),r*Math.sin(a+rot)]);
+ }
+ const base=k%2?'92,235,224':'175,255,231',opacity=.46-k*.035;
+ for(let offset=0;offset<3;offset++){
+  const scale=1-offset*.023;
+  g.beginPath();for(let j=0;j<=N;j++){
+   const p=pts[j%N],x=p[0]*scale,y=p[1]*scale;
+   if(j===0)g.moveTo(x,y);else g.lineTo(x,y);
+  }
+  g.strokeStyle=`rgba(${base},${opacity/(1+offset*1.5)})`;
+  g.lineWidth=offset===0?.8:.45;g.stroke();
+  if(offset===0 && k%2===0){g.save();g.translate(1.6,-.65);g.strokeStyle='rgba(255,74,137,.095)';g.lineWidth=.65;g.stroke();g.restore();g.save();g.translate(-1.5,.6);g.strokeStyle='rgba(53,207,255,.11)';g.lineWidth=.65;g.stroke();g.restore()}
+ }
+ // Sparse, exact chords form evolving mathematical star polygons.
+ const vertices=l.n*2,step=[3,5,7,5,9,11][k];
+ g.beginPath();for(let j=0;j<vertices;j++){
+  const u=(j*step)%vertices;
+  const p=pts[Math.floor(u*N/vertices)];
+  if(j===0)g.moveTo(p[0],p[1]);else g.lineTo(p[0],p[1]);
+ }
+ g.closePath();g.strokeStyle=`rgba(${base},${.13-k*.008})`;g.lineWidth=.55;g.stroke();
+ // Cross-layer correspondences, spaced to remain restrained.
+ if(k>0){const prev=layers[k-1],n=12+k*2;g.beginPath();for(let j=0;j<n;j++){
+  const theta=j*TAU/n+ph*(k%2?-1:1);
+  const a=l.r*.95,b=prev.r*1.05;
+  g.moveTo(Math.cos(theta)*a,Math.sin(theta)*a);
+  g.lineTo(Math.cos(theta+ph*.25)*b,Math.sin(theta+ph*.25)*b);
+ }g.strokeStyle='rgba(99,220,210,.095)';g.lineWidth=.45;g.stroke()}
+}
+// Chromatic optical interference: three coherent, phase-locked thin filaments.
+for(const channel of [{dx:-10,dy:3,c:'rgba(37,191,255,.38)'},{dx:10,dy:-3,c:'rgba(255,58,131,.32)'},{dx:0,dy:0,c:'rgba(168,255,226,.20)'}]){
+ g.beginPath();for(let j=0;j<=720;j++){
+  const a=j*TAU/720;
+  const r=535+28*Math.sin(7*a+ph*2)+16*Math.sin(13*a-ph*3)+8*Math.cos(29*a+ph);
+  const x=r*Math.cos(a-ph)+channel.dx,y=r*Math.sin(a-ph)+channel.dy;
+  if(j===0)g.moveTo(x,y);else g.lineTo(x,y);
+ }g.strokeStyle=channel.c;g.lineWidth=.7;g.stroke();
+}
+// Multi-order chromatic caustics: rotating anisotropic interference curves.
+for(let layer=0;layer<3;layer++){
+ for(const side of [-1,1]){
+  g.beginPath();for(let j=0;j<=600;j++){
+   const a=j*TAU/600,rad=345+layer*145+18*Math.sin((9+layer*3)*a+ph*(layer+1));
+   const r=rad+side*(8+beatPulse*24);
+   const x=r*Math.cos(a+ph*(layer%2?-.5:.5)),y=r*Math.sin(a+ph*(layer%2?-.5:.5));
+   if(!j)g.moveTo(x,y);else g.lineTo(x,y);
+  }
+  g.strokeStyle=side<0?'rgba(28,196,255,.28)':'rgba(255,62,133,.23)';g.lineWidth=.65;g.stroke();
+ }
+}
+// Thin harmonically breathing polar curve; phase closes at 20 seconds.
+g.beginPath();for(let j=0;j<=720;j++){
+ const a=j*TAU/720;
+ const r=535+28*Math.sin(7*a+ph*2)+16*Math.sin(13*a-ph*3)+8*Math.cos(29*a+ph);
+ const x=r*Math.cos(a-ph),y=r*Math.sin(a-ph);
+ if(!j)g.moveTo(x,y);else g.lineTo(x,y);
+}g.strokeStyle='rgba(147,255,226,.20)';g.lineWidth=.7;g.stroke();
+g.restore();
+}
+function draw(now){requestAnimationFrame(draw);const d=Math.min(devicePixelRatio||1,2),W=Math.round(innerWidth*d),H=Math.round(innerHeight*d);if(c.width!==W||c.height!==H){c.width=W;c.height=H}let s=Math.min(W/1920,H/1080);g.fillStyle='#02070a';g.fillRect(0,0,W,H);g.save();g.translate((W-1920*s)/2,(H-1080*s)/2);g.scale(s,s);let ph=(now-start)/20000*TAU;const grad=g.createRadialGradient(960,500,100,960,500,1100);grad.addColorStop(0,'#0b282a');grad.addColorStop(1,'#010507');g.fillStyle=grad;g.fillRect(0,0,1920,1080);for(let x=0;x<1920;x+=64)stroke(x,0,x,1080,'#12443b33');for(let y=0;y<1080;y+=64)stroke(0,y,1920,y,'#12443b33');sciTech(ph);label('BRANCHORKS // SIGNAL INTELLIGENCE DIVISION',85,82,22);label('DNB / TECHSTEP / NEUROFUNK',1835,82,22,'#a5f7d4','right');label('DRUM & BASS',960,175,44,'#e4fff1','center',true);label('TACTICAL AUDIO // UNDERGROUND TRANSMISSION',960,218,18,'#7dffcb','center');label('#BRANCHORKS',960,258,19,'#69efb7','center',true);
+// Large main waveform instrument panel
+const L=100,R=1820,T=340,B=835,mid=585;g.fillStyle='rgba(3,21,26,0.55)';g.fillRect(L,T,R-L,B-T);g.strokeStyle='rgba(56,189,160,0.55)';g.lineWidth=1;g.strokeRect(L,T,R-L,B-T);for(let x=L+86;x<R;x+=86)stroke(x,T,x,B,'#1d6a6255');for(let y=T+55;y<B;y+=55)stroke(L,y,R,y,'#1d6a6255');stroke(L,mid,R,mid,'#63efbb66',2);label('WAVEFORM TELEMETRY  //  TIME DOMAIN',L+16,T+30,23);label('2048 SAMPLES',R-18,T+30,19,'#72d4bc','right');
+if(an){an.getByteFrequencyData(freq);an.getByteTimeDomainData(wave)}let active=!!an&&((mode==='FILE'&&!player.paused)||(mode==='CAPTURE'&&stream));// Audio-driven transient detector: adaptive bass envelope, refractory window, smooth decay.
+let dt=Math.min(.1,Math.max(0,(now-previousFrame)/1000));previousFrame=now;
+let lowEnergy=0;
+if(active&&freq){let end=Math.min(freq.length,Math.max(5,Math.round(165*(an?.fftSize||2048)/(ctx?.sampleRate||48000))));
+ for(let j=1;j<end;j++)lowEnergy+=freq[j]/255;
+ lowEnergy/=Math.max(1,end-1);
+ const baseline=bassFloor;
+ bassFloor=baseline+(lowEnergy>baseline?.018:.10)*(lowEnergy-baseline);
+ if(lowEnergy>Math.max(.18,baseline*1.42)&&lowEnergy-baseline>.065&&now-lastBeat>180){beatPulse=1;lastBeat=now;}
+}else{bassFloor*=.95}
+beatPulse*=Math.exp(-dt*9);
+const aberration=6.5+beatPulse*20;
+g.save();g.beginPath();g.rect(L+5,T+44,R-L-10,B-T-49);g.clip();g.shadowBlur=17;g.shadowColor='#2affc1';g.lineWidth=4;g.strokeStyle='#b6ffe4';g.beginPath();for(let i=0;i<1500;i++){let x=L+18+i*(R-L-36)/1499,v=active?(wave[Math.floor(i*(wave.length-1)/1499)]-128)/128:0;let y=mid+v*205;if(!i)g.moveTo(x,y);else g.lineTo(x,y)}g.stroke();
+// True multi-pass dispersion: reconstruct the waveform path for each displaced channel.
+g.shadowBlur=0;
+for(const channel of [{dx:-aberration,dy:1.1+beatPulse*2,color:'rgba(34,204,255,.38)',width:1.3},{dx:aberration,dy:-1.2-beatPulse*2,color:'rgba(255,55,128,.34)',width:1.3},{dx:0,dy:0,color:'rgba(206,255,241,.32)',width:.8}]){
+ g.beginPath();for(let i=0;i<1500;i++){
+  const x=L+18+i*(R-L-36)/1499+channel.dx;
+  const v=active?(wave[Math.floor(i*(wave.length-1)/1499)]-128)/128:0;
+  const y=mid+v*205+channel.dy;
+  if(i===0)g.moveTo(x,y);else g.lineTo(x,y);
+ }g.strokeStyle=channel.color;g.lineWidth=channel.width;g.stroke();
+}
+g.restore();
+// Brief chromatic lens echo inside the oscilloscope on detected bass attacks.
+if(beatPulse>.015){g.save();g.beginPath();g.rect(L+2,T+2,R-L-4,B-T-4);g.clip();
+ const radius=50+(1-beatPulse)*300;
+ for(const [shift,color] of [[-5,'rgba(34,201,255,.22)'],[5,'rgba(255,59,127,.20)']]){
+ g.beginPath();g.ellipse(960+shift,mid,radius*2.0,radius*.55,0,0,TAU);
+ g.strokeStyle=color;g.lineWidth=.7+beatPulse*.8;g.stroke();
+ }g.restore()}
+// Secondary logarithmic spectrum, visually subordinate to oscilloscope
+label('SPECTRAL RECONNAISSANCE // INSTANT FFT 20 Hz - 20 kHz',L,882,21);let base=1022;for(let i=0;i<96;i++){let low=20*Math.pow(1000,i/96),high=20*Math.pow(1000,(i+1)/96),rate=ctx?.sampleRate||48000,a=Math.max(1,Math.floor(low*(an?.fftSize||2048)/rate)),b=Math.min(freq?.length||1,Math.ceil(high*(an?.fftSize||2048)/rate)),v=0;if(active){for(let j=a;j<=b&&j<freq.length;j++)v=Math.max(v,freq[j]/255)}bars[i]=active?v:0;let bw=(R-L)/96-3,bh=bars[i]*115;g.fillStyle=`hsl(${150+bars[i]*35} 95% ${36+bars[i]*25}%)`;g.fillRect(L+i*(R-L)/96,base-bh,bw,bh)}
+if(countdown&&now-countdown<3000){let sec=Math.floor((now-countdown)/1000),left=Math.max(0,5-(now-countdown)/1000);g.fillStyle='#021711ed';g.fillRect(680,365,560,365);g.strokeStyle='#6dffc0';g.lineWidth=4;g.strokeRect(680,365,560,365);label(String(3-sec),960,560,145,'#eafff0','center',true);label('RECORDING SYNC // BEEP',960,625,27,'#70ffbd','center');label('MIX STARTS IN '+left.toFixed(1)+'s',960,678,19,'#92d9c5','center')}
+for(let y=0;y<1080;y+=4){g.fillStyle='#00000027';g.fillRect(0,y,1920,1)}g.restore()}requestAnimationFrame(draw)})();</script></body></html>
