@@ -4,6 +4,10 @@
 
 A standalone HTML5 audio visualizer with a sci-tech / CRT-inspired aesthetic, designed for displaying mixes, breaks and bass-heavy music in fullscreen.
 
+## Video demonstration
+
+[Watch #BRANCHORKS DnB MiXX AudioVisualizer on YouTube](https://youtu.be/9EF1Us30JJ4?si=hYNvrLjnNxOWRUN6)
+
 ## Features
 
 - Real-time waveform oscilloscope using the Web Audio API
