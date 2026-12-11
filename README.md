@@ -6,7 +6,7 @@ A standalone HTML5 audio visualizer with a sci-tech / CRT-inspired aesthetic, de
 
 ## Video demonstration
 
-[Watch #BRANCHORKS DnB MiXX AudioVisualizer on YouTube](https://youtu.be/9EF1Us30JJ4?si=hYNvrLjnNxOWRUN6)
+[Watch #BRANCHORKS DnB MiXX AudioVisualizer on YouTube](https://youtu.be/X3FpXNtrUWg)
 
 ## Features
 
